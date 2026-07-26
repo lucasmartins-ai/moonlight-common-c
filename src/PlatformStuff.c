@@ -84,11 +84,11 @@ static void applySwitchThreadHints(const char* name) {
     else if (strncmp(name, "AudioRecv", 9) == 0) {
         targetOrdinal = 0;
     }
-    else if (strncmp(name, "ControlRecv", 11) == 0 ||
-             strncmp(name, "InputSend", 9) == 0) {
+    else if (strncmp(name, "InputSend", 9) == 0) {
         targetOrdinal = allowedCoreCount >= 3 ? 1 : 0;
     }
-    else if (strncmp(name, "VideoPing", 9) == 0 ||
+    else if (strncmp(name, "ControlRecv", 11) == 0 ||
+             strncmp(name, "VideoPing", 9) == 0 ||
              strncmp(name, "AudioPing", 9) == 0 ||
              strncmp(name, "LossStats", 9) == 0 ||
              strncmp(name, "ReqIdrFrame", 11) == 0 ||
@@ -104,6 +104,13 @@ static void applySwitchThreadHints(const char* name) {
     s32 targetCore = selectAllowedCore(affinityMask, targetOrdinal);
     if (targetCore >= 0 && targetCore != preferredCore) {
         svcSetThreadCoreMask(CUR_THREAD_HANDLE, targetCore, (u32)affinityMask);
+    }
+
+    if (strncmp(name, "InputSend", 9) == 0) {
+        s32 currentPriority = 0x2C;
+        if (R_SUCCEEDED(svcGetThreadPriority(&currentPriority, CUR_THREAD_HANDLE))) {
+            svcSetThreadPriority(CUR_THREAD_HANDLE, currentPriority > 4 ? currentPriority - 4 : 0);
+        }
     }
 }
 #endif

@@ -241,6 +241,13 @@ void closeSocket(SOCKET s) {
 
 // These set "safe" host or link-local QoS options that we can unconditionally
 // set without having to worry about routers blockholing the traffic.
+#ifndef IPTOS_LOWDELAY
+#define IPTOS_LOWDELAY 0x10
+#endif
+#ifndef DSCP_EF
+#define DSCP_EF 0xB8
+#endif
+
 static void setSocketQos(SOCKET s, int socketQosType) {
 #ifdef SO_NET_SERVICE_TYPE
     int value;
@@ -285,6 +292,46 @@ static void setSocketQos(SOCKET s, int socketQosType) {
     if (setsockopt(s, SOL_SOCKET, SO_PRIORITY, (char*)&value, sizeof(value)) < 0) {
         Limelog("setsockopt(SO_PRIORITY, %d) failed: %d\n", value, (int)LastSocketError());
     }
+#endif
+
+#ifdef IP_TOS
+    int tosVal = 0;
+    switch (socketQosType) {
+    case SOCK_QOS_TYPE_BEST_EFFORT:
+        tosVal = 0;
+        break;
+    case SOCK_QOS_TYPE_AUDIO:
+    case SOCK_QOS_TYPE_VIDEO:
+        tosVal = DSCP_EF; // Expedited Forwarding (0xB8) for video/audio real-time streaming
+        break;
+    default:
+        tosVal = IPTOS_LOWDELAY; // Low Delay (0x10) for control/input
+        break;
+    }
+
+    if (setsockopt(s, IPPROTO_IP, IP_TOS, (char*)&tosVal, sizeof(tosVal)) < 0) {
+        if (tosVal == DSCP_EF) {
+            tosVal = IPTOS_LOWDELAY;
+            setsockopt(s, IPPROTO_IP, IP_TOS, (char*)&tosVal, sizeof(tosVal));
+        }
+    }
+#endif
+
+#ifdef IPV6_TCLASS
+    int tclassVal = 0;
+    switch (socketQosType) {
+    case SOCK_QOS_TYPE_BEST_EFFORT:
+        tclassVal = 0;
+        break;
+    case SOCK_QOS_TYPE_AUDIO:
+    case SOCK_QOS_TYPE_VIDEO:
+        tclassVal = DSCP_EF;
+        break;
+    default:
+        tclassVal = IPTOS_LOWDELAY;
+        break;
+    }
+    setsockopt(s, IPPROTO_IPV6, IPV6_TCLASS, (char*)&tclassVal, sizeof(tclassVal));
 #endif
 }
 
